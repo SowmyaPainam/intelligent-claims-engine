@@ -40,6 +40,30 @@ async function processClaim(db, entities, claimId, actor) {
     }])
   );
 
+  if (decision.decision === 'AUTO_APPROVE') {
+    const newUsedBudget = Number(budget.usedBudget) + Number(claim.claimAmount);
+    const newRemainingBudget = Number(budget.totalBudget) - newUsedBudget;
+
+    await db.run(
+      UPDATE(Budgets, budget.ID).set({
+        usedBudget: newUsedBudget,
+        remainingBudget: newRemainingBudget
+      })
+    );
+
+    await db.run(
+      INSERT.into(AuditLog).entries([{
+        ID: uuid(),
+        claimID: claimId,
+        action: 'BUDGET_UPDATED',
+        actor,
+        details: JSON.stringify({ deductedAmount: claim.claimAmount, newRemainingBudget }),
+        timestamp: new Date().toISOString(),
+        status: 'SUCCESS'
+      }])
+    );
+  }
+
   return decision;
 }
 
